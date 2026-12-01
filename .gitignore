@@ -1,0 +1,31 @@
+# Build outputs
+bin/
+obj/
+dist/
+*.exe
+*.pdb
+
+# Runtime logs, registry exports, and test sandboxes
+logs/*.txt
+logs/*.log
+*.log
+*.tmp
+*.reg
+tests/sandbox_*/
+
+# Dynamic backups (Do not commit user backups or proprietary binary caches)
+backups/*.bak
+backups/*.json
+backups/*.bin
+backups/session_*/
+!backups/.gitkeep
+
+# IDE and OS artifacts
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+Thumbs.db
+Desktop.ini
+.DS_Store
