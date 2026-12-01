@@ -4,6 +4,7 @@ obj/
 dist/
 *.exe
 *.pdb
+*.zip
 
 # Runtime logs, registry exports, and test sandboxes
 logs/*.txt

@@ -1,7 +1,4 @@
-# System Architecture & Technical Specifications (Public Edition)
-
-> [!IMPORTANT]
-> **Public Edition Scope**: Razer Game Manager Service 3 (GMS3) encrypted game-database inspection and repair are intentionally excluded from this public edition. Only Windows CoreAudio THX APO restoration, Synapse Engine `4.0.896 / 4.0.896.29` update protection, and disabled autostart preservation are implemented.
+# System Architecture & Technical Specifications
 
 ## 1. Subsystem Architecture
 
@@ -33,7 +30,7 @@ Synapse 4's Electron architecture delegates engine upgrade checks to a backgroun
 | :--- | :--- | :--- | :--- |
 | **Audio APO** | `Disable_SysFx = 0` | Resets registry key to `0` | Exports pre-repair `.reg` backup |
 | **Update Cache** | Stock updater script (`4.0.896`) | Exact-length byte patch | Restores local verified master backup |
-| **Autostart** | Disabled per user preference | Preserves disabled `StartupApproved\Run` entry | Exports prior binary value if changed |
+| **Autostart** | User-configured Windows startup setting | Preserved unchanged (read-only) | No modification performed |
 
 ---
 

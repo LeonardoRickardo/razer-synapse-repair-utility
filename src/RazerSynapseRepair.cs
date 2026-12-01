@@ -371,7 +371,7 @@ namespace RazerSynapseRepair
             sb.AppendLine("1. Create a timestamped session backup of all targeted configurations.");
             sb.AppendLine("2. Restore PKEY_AudioEndpoint_Disable_SysFx = 0 for the Razer USB Sound Card.");
             sb.AppendLine("3. Apply surgical automatic update protection (neutralizing engine manifest).");
-            sb.AppendLine("4. Preserve disabled Synapse autostart preference.");
+            sb.AppendLine("4. Preserve your existing Synapse autostart setting (no changes made).");
             sb.AppendLine("5. Perform complete post-repair verification.");
             sb.AppendLine();
             sb.AppendLine("Do you want to proceed with the repair?");
@@ -587,13 +587,13 @@ namespace RazerSynapseRepair
 
                     if (autoDisabled.Equals("true", StringComparison.OrdinalIgnoreCase))
                     {
-                        lblAutostartVal.Text = "Disabled (Preserved per user preference)";
+                        lblAutostartVal.Text = "Disabled in Windows Startup (Preserved)";
                         lblAutostartVal.ForeColor = Color.FromArgb(0, 255, 128);
                     }
                     else
                     {
-                        lblAutostartVal.Text = "Enabled in Windows Startup (Needs Disabling)";
-                        lblAutostartVal.ForeColor = Color.FromArgb(255, 180, 80);
+                        lblAutostartVal.Text = "Enabled in Windows Startup (Preserved)";
+                        lblAutostartVal.ForeColor = Color.FromArgb(0, 255, 128);
                     }
                 }
                 catch (Exception ex)

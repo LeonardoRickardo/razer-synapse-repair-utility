@@ -1,0 +1,39 @@
+Razer Synapse 4 Repair Utility - Quick Start
+============================================
+
+What this tool does
+-------------------
+- Fixes disabled Windows audio enhancements so Razer EQ, Bass Boost,
+  and THX Spatial Audio work again.
+- Prevents unwanted background updates for Razer Synapse Engine 4.0.896
+  (with safe backup and restore options).
+- Leaves your existing Razer Synapse Windows startup setting unchanged.
+
+Before you start
+----------------
+1. Make sure Razer Synapse 4 and your Razer USB audio device are already
+   installed and connected.
+2. Close Razer Synapse completely: right-click the Razer icon in the
+   Windows system tray (bottom-right) and click "Exit All Apps".
+
+How to run
+----------
+1. Extract the entire ZIP file to a folder on your PC (for example,
+   C:\Tools\RazerSynapseRepair). Do not run it directly from inside the ZIP.
+2. Double-click "Run-Repair.bat" (or right-click "RazerSynapseRepair.exe"
+   and choose "Run as administrator").
+3. Windows will ask for Administrator permission (UAC prompt). Because
+   this program is not digitally signed, Windows may show "Unknown
+   Publisher" or a Windows SmartScreen warning. Click "Yes" (or "More
+   info" -> "Run anyway" in SmartScreen) only if you downloaded this ZIP
+   from the official GitHub Releases page.
+
+Basic usage
+-----------
+- The app automatically checks your system status when it opens.
+- Click "Repair Synapse" to apply the audio fix and enable Engine 4.0.896
+  update protection. Backups are created automatically first.
+- Click "Check Status" at any time to re-check without making changes.
+- Click "Enable Auto-Updates" if you want to turn Synapse Engine updates
+  back on later.
+- Click "View Logs" or "Open Backups" to inspect saved logs and backups.

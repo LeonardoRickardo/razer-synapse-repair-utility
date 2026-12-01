@@ -3,9 +3,8 @@
     Razer Synapse 4 Public Edition Repair Engine Module.
 .DESCRIPTION
     Provides automated detection, backup, repair, and verification across
-    the Audio Endpoint APO pipeline, Synapse 4 Engine (4.0.896 / 4.0.896.29)
-    automatic update protection, and Windows autostart preference preservation.
-    GMS3 encrypted game-database repair is intentionally excluded from this public edition.
+    the Audio Endpoint APO pipeline and Synapse 4 Engine (4.0.896 / 4.0.896.29)
+    automatic update protection while preserving the user's existing Windows autostart setting.
 #>
 [CmdletBinding()]
 param (
@@ -253,9 +252,8 @@ function Get-RazerSystemStatus {
     # 5. Overall Health Assessment
     $audioHealthy = ($status.AudioEndpointFound -and ($status.DisableSysFxFxProps -eq 0) -and $status.AudioApoLoaded)
     $updateHealthy = ($status.UpdateProtection -eq "PROTECTED")
-    $autostartHealthy = ($status.AutostartDisabled -eq $true)
 
-    if ($audioHealthy -and $updateHealthy -and $autostartHealthy) {
+    if ($audioHealthy -and $updateHealthy) {
         $status.OverallHealth = "HEALTHY"
     } else {
         $status.OverallHealth = "REPAIR_REQUIRED"
@@ -402,39 +400,15 @@ function Invoke-RazerRepair {
     }
 
     # ---------------------------------------------------------
-    # STAGE E: SYNAPSE AUTOSTART PREFERENCE
+    # STAGE E: SYNAPSE AUTOSTART PREFERENCE (READ-ONLY PRESERVATION)
     # ---------------------------------------------------------
     if (-not $SkipAutostart) {
         Write-RepairLog "--- STAGE E: Synapse Autostart Preference ---" "STAGE"
-        $saKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
-        if (Test-Path -LiteralPath $saKey) {
-            $currentVal = (Get-ItemProperty -LiteralPath $saKey -Name "RazerAppEngine" -ErrorAction SilentlyContinue).RazerAppEngine
-            if ($currentVal -and $currentVal.Length -ge 1 -and $currentVal[0] -eq 2) {
-                $results.AutostartStatus = "ALREADY_CORRECT"
-                Write-RepairLog "Synapse autostart is already disabled per user preference." "SUCCESS"
-            } else {
-                try {
-                    # Back up current value and verify before modifying
-                    if ($currentVal) {
-                        $autoBak = Join-Path $sessionBak "autostart_RazerAppEngine_before.bin"
-                        [System.IO.File]::WriteAllBytes($autoBak, $currentVal)
-                        if (-not ((Test-Path -LiteralPath $autoBak) -and ((Get-Item -LiteralPath $autoBak).Length -eq $currentVal.Length))) {
-                            throw "Autostart backup verification failed at $autoBak"
-                        }
-                    }
-                    # Set to disabled binary: 02 00 00 00 00 00 00 00 00 00 00 00
-                    $disabledBytes = [byte[]]@(0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00)
-                    Set-ItemProperty -Path $saKey -Name "RazerAppEngine" -Value $disabledBytes -Type Binary -Force
-                    $results.AutostartStatus = "REPAIRED_SUCCESSFULLY"
-                    Write-RepairLog "Synapse autostart successfully set to DISABLED." "SUCCESS"
-                } catch {
-                    $results.AutostartStatus = "FAILED"
-                    $results.Success = $false
-                    Write-RepairLog "Autostart update failed: $($_.Exception.Message)" "ERROR"
-                }
-            }
+        $results.AutostartStatus = "PRESERVED_UNCHANGED"
+        if ($preStatus.AutostartDisabled) {
+            Write-RepairLog "Preserving existing Synapse autostart setting (currently disabled; no changes made)." "SUCCESS"
         } else {
-            $results.AutostartStatus = "SKIPPED_KEY_NOT_FOUND"
+            Write-RepairLog "Preserving existing Synapse autostart setting (no changes made)." "SUCCESS"
         }
     }
 

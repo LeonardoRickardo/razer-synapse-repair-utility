@@ -588,6 +588,9 @@ Write-Output (@(`$r1,`$r2,`$r3,`$r4) -join '|')
     $runBatText = [System.IO.File]::ReadAllText((Join-Path $ReleaseDir "Run-Repair.bat"))
     Assert-Test "Run-Repair.bat uses -NoProfile and env-safe path elevation" (($runBatText -match 'powershell -NoProfile') -and ($runBatText -match '\$env:EXE_PATH'))
 
+    Assert-Test "Autostart stage preserves user setting without modifying StartupApproved registry" (($engSrcText -match 'PRESERVED_UNCHANGED') -and ($engSrcText -notmatch 'Set-ItemProperty\s+-Path\s+\$saKey'))
+    Assert-Test "GUI does not instruct disabling Windows Startup autostart" ($guiSrcText -notmatch 'Needs Disabling')
+
 } finally {
     # Cleanup sandbox in $env:TEMP unless requested to keep
     if (-not $KeepSandbox) {
