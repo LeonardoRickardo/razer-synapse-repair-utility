@@ -134,6 +134,35 @@ function Invoke-UpdateProtectionModule {
     return [PSCustomObject]@{ ExitCode = $ec; Raw = $rawOut; Data = $parsed }
 }
 
+function Test-IsRazerAudioEndpoint {
+    param (
+        [string]$FriendlyName,
+        [string]$DeviceDesc,
+        [string]$FullName
+    )
+    $patterns = @(
+        "*Razer*",
+        "*BlackShark*",
+        "*Kraken*",
+        "*Barracuda*",
+        "*Nari*",
+        "*Kaira*",
+        "*Opus*",
+        "*Hammerhead*",
+        "*Nommo*",
+        "*Leviathan*",
+        "*THX Spatial*"
+    )
+    foreach ($val in @($FriendlyName, $DeviceDesc, $FullName)) {
+        if (-not [string]::IsNullOrWhiteSpace($val)) {
+            foreach ($pat in $patterns) {
+                if ($val -like $pat) { return $true }
+            }
+        }
+    }
+    return $false
+}
+
 # -------------------------------------------------------------
 # STAGE A: ENVIRONMENT DETECTION & SYSTEM STATUS
 # -------------------------------------------------------------
@@ -151,6 +180,7 @@ function Get-RazerSystemStatus {
         AudioEndpointFound  = $false
         AudioEndpointGuid   = $null
         AudioEndpointName   = $null
+        AudioEndpoints      = @()
         DisableSysFxFxProps = $null
         DisableSysFxProps   = $null
         AudioApoLoaded      = $false
@@ -187,8 +217,9 @@ function Get-RazerSystemStatus {
         }
     }
 
-    # 2. Detect Audio Endpoint & THX APO dynamically
+    # 2. Detect Audio Endpoints & THX APO dynamically (supports all active Razer / THX devices)
     $renderKey = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render"
+    $matchedEndpoints = @()
     if (Test-Path -LiteralPath $renderKey) {
         $endpoints = Get-ChildItem -LiteralPath $renderKey -ErrorAction SilentlyContinue
         foreach ($ep in $endpoints) {
@@ -196,27 +227,56 @@ function Get-RazerSystemStatus {
             $state = (Get-ItemProperty -LiteralPath $epPath -ErrorAction SilentlyContinue).DeviceState
             if ($state -eq 1) { # DEVICE_STATE_ACTIVE
                 $propsPath = Join-Path $epPath "Properties"
-                $friendlyName = (Get-ItemProperty -LiteralPath $propsPath -ErrorAction SilentlyContinue).'{a45c254e-df1c-4efd-8020-67d146a850e0},2'
-                $devDesc = (Get-ItemProperty -LiteralPath $propsPath -ErrorAction SilentlyContinue).'{b3f8fa53-0004-438e-9003-51a46e139bfc},6'
-                
-                if (($friendlyName -like "*Razer USB Sound Card*") -or ($devDesc -like "*Razer USB Sound Card*") -or ($friendlyName -like "*Razer*")) {
-                    $status.AudioEndpointFound = $true
-                    $status.AudioEndpointGuid = $ep.PSChildName
-                    $status.AudioEndpointName = if ($friendlyName) { $friendlyName } else { $devDesc }
+                $propsObj = Get-ItemProperty -LiteralPath $propsPath -ErrorAction SilentlyContinue
+                $friendlyName = if ($propsObj) { $propsObj.'{a45c254e-df1c-4efd-8020-67d146a850e0},2' } else { $null }
+                $devDesc      = if ($propsObj) { $propsObj.'{b3f8fa53-0004-438e-9003-51a46e139bfc},6' } else { $null }
+                $fullName     = if ($propsObj) { $propsObj.'{a45c254e-df1c-4efd-8020-67d146a850e0},14' } else { $null }
 
+                if (Test-IsRazerAudioEndpoint -FriendlyName $friendlyName -DeviceDesc $devDesc -FullName $fullName) {
+                    $fxVal = $null
+                    $pVal  = $null
                     $fxPropsPath = Join-Path $epPath "FxProperties"
                     if (Test-Path -LiteralPath $fxPropsPath) {
                         $fxItem = Get-Item -LiteralPath $fxPropsPath
-                        $status.DisableSysFxFxProps = $fxItem.GetValue('{1da5d803-d492-4edd-8c23-e0c0ffee7f0e},5')
+                        $fxVal = $fxItem.GetValue('{1da5d803-d492-4edd-8c23-e0c0ffee7f0e},5')
                     }
                     if (Test-Path -LiteralPath $propsPath) {
                         $pItem = Get-Item -LiteralPath $propsPath
-                        $status.DisableSysFxProps = $pItem.GetValue('{1da5d803-d492-4edd-8c23-e0c0ffee7f0e},5')
+                        $pVal = $pItem.GetValue('{1da5d803-d492-4edd-8c23-e0c0ffee7f0e},5')
                     }
-                    break
+
+                    $displayName = if (-not [string]::IsNullOrWhiteSpace($devDesc)) {
+                        if (-not [string]::IsNullOrWhiteSpace($friendlyName) -and ($devDesc -notlike "*$friendlyName*")) { "$devDesc ($friendlyName)" } else { $devDesc }
+                    } elseif (-not [string]::IsNullOrWhiteSpace($fullName)) {
+                        $fullName
+                    } else {
+                        $friendlyName
+                    }
+
+                    $matchedEndpoints += [PSCustomObject]@{
+                        Guid                = $ep.PSChildName
+                        Name                = $displayName
+                        DisableSysFxFxProps = $fxVal
+                        DisableSysFxProps   = $pVal
+                    }
                 }
             }
         }
+    }
+
+    if ($matchedEndpoints.Count -gt 0) {
+        $status.AudioEndpointFound = $true
+        $status.AudioEndpoints = $matchedEndpoints
+        # Prioritize any endpoint that currently needs repair for top-level summary fields
+        $primaryEp = $matchedEndpoints | Where-Object {
+            ($_.DisableSysFxFxProps -ne 0) -or (($null -ne $_.DisableSysFxProps) -and ($_.DisableSysFxProps -ne 0))
+        } | Select-Object -First 1
+        if (-not $primaryEp) { $primaryEp = $matchedEndpoints[0] }
+
+        $status.AudioEndpointGuid   = $primaryEp.Guid
+        $status.AudioEndpointName   = if ($matchedEndpoints.Count -gt 1) { "$($primaryEp.Name) (+$($matchedEndpoints.Count - 1) more)" } else { $primaryEp.Name }
+        $status.DisableSysFxFxProps = $primaryEp.DisableSysFxFxProps
+        $status.DisableSysFxProps   = $primaryEp.DisableSysFxProps
     }
 
     # Detect THXOutAPO in audiodg.exe
@@ -251,9 +311,9 @@ function Get-RazerSystemStatus {
 
     # 5. Overall Health Assessment
     $audioHealthy = ($status.AudioEndpointFound -and ($status.DisableSysFxFxProps -eq 0) -and $status.AudioApoLoaded)
-    $updateHealthy = ($status.UpdateProtection -eq "PROTECTED")
+    $updateHealthyOrOptionalSkip = ($status.UpdateProtection -eq "PROTECTED") -or ($status.UpdateProtection -eq "UNSUPPORTED_VERSION") -or ($status.UpdateProtection -eq "UNKNOWN_HASH")
 
-    if ($audioHealthy -and $updateHealthy) {
+    if ($audioHealthy -and $updateHealthyOrOptionalSkip) {
         $status.OverallHealth = "HEALTHY"
     } else {
         $status.OverallHealth = "REPAIR_REQUIRED"
@@ -299,67 +359,79 @@ function Invoke-RazerRepair {
     if (-not $SkipAudio) {
         Write-RepairLog "--- STAGE C: Audio Configuration Repair ---" "STAGE"
         
-        if ($preStatus.AudioEndpointFound) {
-            $epGuid = $preStatus.AudioEndpointGuid
-            $results.AudioEndpointGuid = $epGuid
-            Write-RepairLog "Targeting Razer Audio Endpoint: $($preStatus.AudioEndpointName) ($epGuid)" "INFO"
-
-            $epBasePath = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render\$epGuid"
-            $fxPropsPath = Join-Path $epBasePath "FxProperties"
-            $propsPath = Join-Path $epBasePath "Properties"
+        if ($preStatus.AudioEndpointFound -and $preStatus.AudioEndpoints.Count -gt 0) {
+            $results.AudioEndpointGuid = $preStatus.AudioEndpointGuid
             $valKey = "{1da5d803-d492-4edd-8c23-e0c0ffee7f0e},5"
+            $anyRepaired = $false
+            $anyFailed   = $false
 
-            $fxNeedsFix = ($preStatus.DisableSysFxFxProps -ne 0)
-            $pNeedsFix  = ($null -ne $preStatus.DisableSysFxProps) -and ($preStatus.DisableSysFxProps -ne 0)
+            foreach ($epItem in $preStatus.AudioEndpoints) {
+                $epGuid = $epItem.Guid
+                Write-RepairLog "Targeting Razer/THX Audio Endpoint: $($epItem.Name) ($epGuid)" "INFO"
 
-            if ($fxNeedsFix -or $pNeedsFix) {
-                # Back up current registry settings to session backup and verify before modifying
-                $regBak = Join-Path $sessionBak "audio_endpoint_before_repair.reg"
-                & reg.exe export "HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render\$epGuid" $regBak /y 2>$null | Out-Null
-                $bakExit = $LASTEXITCODE
-                $bakValid = ($bakExit -eq 0) -and (Test-Path -LiteralPath $regBak) -and ((Get-Item -LiteralPath $regBak -ErrorAction SilentlyContinue).Length -gt 0)
+                $epBasePath  = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render\$epGuid"
+                $fxPropsPath = Join-Path $epBasePath "FxProperties"
+                $propsPath   = Join-Path $epBasePath "Properties"
 
-                if (-not $bakValid) {
-                    $results.AudioRepairStatus = "FAILED"
-                    $results.Success = $false
-                    Write-RepairLog "Audio registry backup export failed (exit code $bakExit). Aborting audio modification fail-closed." "ERROR"
-                } else {
-                    try {
-                        Write-RepairLog "Verified audio registry backup at: $regBak" "INFO"
-                        Write-RepairLog "Restoring PKEY_AudioEndpoint_Disable_SysFx = 0 for endpoint $epGuid..." "INFO"
-                        if ($fxNeedsFix -and (Test-Path -LiteralPath $fxPropsPath)) {
-                            Set-ItemProperty -Path $fxPropsPath -Name $valKey -Value 0 -Type DWord -Force
-                        }
-                        if ($pNeedsFix -and (Test-Path -LiteralPath $propsPath)) {
-                            Set-ItemProperty -Path $propsPath -Name $valKey -Value 0 -Type DWord -Force
-                        }
+                $fxNeedsFix = ($epItem.DisableSysFxFxProps -ne 0)
+                $pNeedsFix  = ($null -ne $epItem.DisableSysFxProps) -and ($epItem.DisableSysFxProps -ne 0)
 
-                        # Restart Audio Services to apply APO changes if not in TestMode
-                        if (-not $TestMode) {
-                            Write-RepairLog "Reloading Windows Audio services (Audiosrv, AudioEndpointBuilder)..." "INFO"
-                            Stop-Service -Name "Audiosrv" -Force -ErrorAction SilentlyContinue
-                            Restart-Service -Name "AudioEndpointBuilder" -Force -ErrorAction SilentlyContinue
-                            Start-Sleep -Seconds 1
-                            Start-Service -Name "Audiosrv" -ErrorAction SilentlyContinue
-                            Start-Sleep -Seconds 2
-                        }
+                if ($fxNeedsFix -or $pNeedsFix) {
+                    # Back up current registry settings to session backup and verify before modifying
+                    $safeGuid = ($epGuid -replace '[^a-zA-Z0-9\-]', '')
+                    $regBak = Join-Path $sessionBak ("audio_endpoint_" + $safeGuid + "_before_repair.reg")
+                    & reg.exe export "HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render\$epGuid" $regBak /y 2>$null | Out-Null
+                    $bakExit = $LASTEXITCODE
+                    $bakValid = ($bakExit -eq 0) -and (Test-Path -LiteralPath $regBak) -and ((Get-Item -LiteralPath $regBak -ErrorAction SilentlyContinue).Length -gt 0)
 
-                        $results.AudioSysFxRestored = $true
-                        $results.AudioRepairStatus = "REPAIRED_SUCCESSFULLY"
-                        Write-RepairLog "Audio effects successfully restored (Disable_SysFx = 0)." "SUCCESS"
-                    } catch {
-                        $results.AudioRepairStatus = "FAILED"
+                    if (-not $bakValid) {
+                        $anyFailed = $true
                         $results.Success = $false
-                        Write-RepairLog "Audio registry restoration failed: $($_.Exception.Message)" "ERROR"
+                        Write-RepairLog "Audio registry backup export failed for $epGuid (exit code $bakExit). Aborting audio modification fail-closed." "ERROR"
+                    } else {
+                        try {
+                            Write-RepairLog "Verified audio registry backup at: $regBak" "INFO"
+                            Write-RepairLog "Restoring PKEY_AudioEndpoint_Disable_SysFx = 0 for endpoint $epGuid..." "INFO"
+                            if ($fxNeedsFix -and (Test-Path -LiteralPath $fxPropsPath)) {
+                                Set-ItemProperty -Path $fxPropsPath -Name $valKey -Value 0 -Type DWord -Force
+                            }
+                            if ($pNeedsFix -and (Test-Path -LiteralPath $propsPath)) {
+                                Set-ItemProperty -Path $propsPath -Name $valKey -Value 0 -Type DWord -Force
+                            }
+                            $anyRepaired = $true
+                        } catch {
+                            $anyFailed = $true
+                            $results.Success = $false
+                            Write-RepairLog "Audio registry restoration failed for $epGuid : $($_.Exception.Message)" "ERROR"
+                        }
                     }
+                } else {
+                    Write-RepairLog "Audio effects already operational for $($epItem.Name) (Disable_SysFx = 0)." "SUCCESS"
                 }
+            }
+
+            if ($anyRepaired -and (-not $TestMode)) {
+                Write-RepairLog "Reloading Windows Audio services (Audiosrv, AudioEndpointBuilder)..." "INFO"
+                Stop-Service -Name "Audiosrv" -Force -ErrorAction SilentlyContinue
+                Restart-Service -Name "AudioEndpointBuilder" -Force -ErrorAction SilentlyContinue
+                Start-Sleep -Seconds 1
+                Start-Service -Name "Audiosrv" -ErrorAction SilentlyContinue
+                Start-Sleep -Seconds 2
+            }
+
+            if ($anyFailed) {
+                $results.AudioRepairStatus = "FAILED"
+            } elseif ($anyRepaired) {
+                $results.AudioSysFxRestored = $true
+                $results.AudioRepairStatus = "REPAIRED_SUCCESSFULLY"
+                Write-RepairLog "Audio effects successfully restored (Disable_SysFx = 0)." "SUCCESS"
             } else {
                 $results.AudioRepairStatus = "ALREADY_CORRECT"
-                Write-RepairLog "Audio effects already operational (Disable_SysFx = 0). Service restart unnecessary." "SUCCESS"
+                Write-RepairLog "All detected Razer/THX audio endpoints already operational (Disable_SysFx = 0). Service restart unnecessary." "SUCCESS"
             }
         } else {
             $results.AudioRepairStatus = "SKIPPED_NOT_FOUND"
-            Write-RepairLog "Razer USB Sound Card endpoint not found. Audio repair skipped." "WARN"
+            Write-RepairLog "No active Razer or THX audio endpoint found. Audio repair skipped." "WARN"
         }
     }
 
@@ -382,7 +454,10 @@ function Invoke-RazerRepair {
                     }
                 } elseif ($upRes -and $upRes.ExitCode -eq 2) {
                     $results.UpdateProtectionStatus = "SKIPPED_UNSUPPORTED_VERSION"
-                    Write-RepairLog "Synapse Engine version '$($upRes.EngineVersion)' is not supported for update protection. Skipped." "WARN"
+                    Write-RepairLog "Synapse Engine version '$($upRes.EngineVersion)' is not supported for update protection (4.0.896.29 only). Skipped safely." "WARN"
+                } elseif ($upRes -and $upRes.Status -eq "UNKNOWN_HASH") {
+                    $results.UpdateProtectionStatus = "SKIPPED_UNSUPPORTED_BUILD"
+                    Write-RepairLog "Synapse Engine component hash does not match the supported 4.0.896.29 build. Update protection skipped safely (audio repair is unaffected)." "WARN"
                 } else {
                     $results.UpdateProtectionStatus = "FAILED"
                     $results.Success = $false

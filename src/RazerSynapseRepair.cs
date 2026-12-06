@@ -369,7 +369,7 @@ namespace RazerSynapseRepair
             sb.AppendLine("The repair utility will perform the following operations:");
             sb.AppendLine();
             sb.AppendLine("1. Create a timestamped session backup of all targeted configurations.");
-            sb.AppendLine("2. Restore PKEY_AudioEndpoint_Disable_SysFx = 0 for the Razer USB Sound Card.");
+            sb.AppendLine("2. Restore audio enhancements (Disable_SysFx = 0) for detected Razer/THX audio devices.");
             sb.AppendLine("3. Apply surgical automatic update protection (neutralizing engine manifest).");
             sb.AppendLine("4. Preserve your existing Synapse autostart setting (no changes made).");
             sb.AppendLine("5. Perform complete post-repair verification.");
@@ -574,7 +574,12 @@ namespace RazerSynapseRepair
                         lblUpdateVal.Text = "UNPROTECTED (Automatic Engine updates active)";
                         lblUpdateVal.ForeColor = Color.FromArgb(255, 200, 80);
                     }
-                    else if (updStat == "AMBIGUOUS_COMPONENT" || updStat == "BACKUP_FAILED" || updStat == "LOCKED" || updStat == "INVALID_METADATA" || updStat == "CORRUPT_BACKUP" || updStat == "UNKNOWN_HASH" || updStat == "FAILED")
+                    else if (updStat == "UNSUPPORTED_VERSION" || updStat == "UNKNOWN_HASH")
+                    {
+                        lblUpdateVal.Text = "Not supported for this Synapse version (Skipped - 4.0.896.29 only)";
+                        lblUpdateVal.ForeColor = Color.FromArgb(255, 180, 80);
+                    }
+                    else if (updStat == "AMBIGUOUS_COMPONENT" || updStat == "BACKUP_FAILED" || updStat == "LOCKED" || updStat == "INVALID_METADATA" || updStat == "CORRUPT_BACKUP" || updStat == "FAILED")
                     {
                         lblUpdateVal.Text = updStat + " (Update Protection Error - Check Log)";
                         lblUpdateVal.ForeColor = Color.FromArgb(255, 80, 80);

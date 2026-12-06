@@ -576,7 +576,21 @@ Write-Output (@(`$r1,`$r2,`$r3,`$r4) -join '|')
 
     $engSrcText = [System.IO.File]::ReadAllText($p9EngineScript)
     Assert-Test "Audio stage verifies reg.exe export backup fail-closed before modifying registry" (($engSrcText -match '\$bakValid\s*=') -and ($engSrcText -match 'Aborting audio modification fail-closed'))
-    Assert-Test "Audio stage guards null Properties Disable_SysFx value" ($engSrcText -match '\(\$null -ne \$preStatus\.DisableSysFxProps\)')
+    Assert-Test "Audio stage guards null Properties Disable_SysFx value" ($engSrcText -match '\(\$null -ne \$epItem\.DisableSysFxProps\)')
+
+    # Extract and execute Test-IsRazerAudioEndpoint directly in memory (zero registry access)
+    $fnMatch = [regex]::Match($engSrcText, '(?s)function Test-IsRazerAudioEndpoint \{.*?\n\}')
+    $epMatchOk = $false
+    if ($fnMatch.Success) {
+        Invoke-Expression $fnMatch.Value
+        $m1 = Test-IsRazerAudioEndpoint -FriendlyName "Speakers" -DeviceDesc "Razer BlackShark V2 Pro" -FullName ""
+        $m2 = Test-IsRazerAudioEndpoint -FriendlyName "THX Spatial" -DeviceDesc "THX Spatial" -FullName ""
+        $m3 = Test-IsRazerAudioEndpoint -FriendlyName "Headphones" -DeviceDesc "USB Audio Device" -FullName "Headphones (Razer Kraken V3)"
+        $m4 = Test-IsRazerAudioEndpoint -FriendlyName "Speakers" -DeviceDesc "Realtek High Definition Audio" -FullName "Speakers (Realtek High Definition Audio)"
+        $epMatchOk = ($m1 -eq $true) -and ($m2 -eq $true) -and ($m3 -eq $true) -and ($m4 -eq $false)
+    }
+    Assert-Test "Test-IsRazerAudioEndpoint matches BlackShark V2 Pro, THX Spatial, Kraken and rejects Realtek" $epMatchOk
+    Assert-Test "Update protection treats UNKNOWN_HASH as non-fatal SKIPPED_UNSUPPORTED_BUILD during Repair" ($engSrcText -match 'SKIPPED_UNSUPPORTED_BUILD')
 
     $guiSrcText = [System.IO.File]::ReadAllText((Join-Path $ReleaseDir "src\RazerSynapseRepair.cs"))
     Assert-Test "GUI invokes powershell.exe with -NoProfile and handles disconnected audio endpoints" (($guiSrcText -match '-NoProfile -ExecutionPolicy Bypass') -and ($guiSrcText -match 'AudioEndpointFound') -and ($guiSrcText -match 'No active Razer audio endpoint detected'))

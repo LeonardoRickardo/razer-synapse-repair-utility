@@ -2,6 +2,12 @@
 
 All notable changes to the **Razer Synapse 4 Repair Utility** are documented here.
 
+## [0.1.2] - 2026-12-06 — Broader Razer Headset Detection & Graceful Update-Protection Skip
+
+### Fixed
+- **Broader Razer & THX Audio Device Detection**: Expanded active audio endpoint detection in `modules/RazerRepairEngine.ps1` to check `FriendlyName`, `DeviceDesc`, and full endpoint name against Razer headset/audio families (`Razer`, `BlackShark`, `Kraken`, `Barracuda`, `Nari`, `Kaira`, `Opus`, `Hammerhead`, `Nommo`, `Leviathan`, `THX Spatial`), fixing detection for wireless headsets such as **Razer BlackShark V2 Pro** and repairing all matching active endpoints in one run.
+- **Graceful Skip on Non-4.0.896.29 Synapse Builds**: When Synapse Update Protection encounters a different Synapse Engine build hash (`UNKNOWN_HASH`), the repair workflow now reports `SKIPPED_UNSUPPORTED_BUILD` safely instead of failing the overall audio repair, and the GUI displays a clear amber informational status.
+
 ## [0.1.1] - 2026-12-01 — Complete Windows Package & Simplified Docs
 
 ### Changed

@@ -6,8 +6,8 @@ A simple Windows utility that fixes disabled Razer Synapse 4 audio enhancements 
 
 ## What It Does
 
-1. **Fixes Razer Audio Enhancements & THX Spatial Audio**: Restores the Windows audio setting (`Disable_SysFx = 0`) when Windows disables audio enhancements for your Razer USB audio device, and checks whether the THX audio module is loaded.
-2. **Blocks Unwanted Synapse Engine Updates (`4.0.896`)**: Prevents Synapse Engine `4.0.896` / `4.0.896.29` from silently updating in the background, with automatic local backups and one-click restore.
+1. **Fixes Razer Audio Enhancements & THX Spatial Audio**: Restores the Windows audio setting (`Disable_SysFx = 0`) when Windows disables audio enhancements for your active Razer or THX Spatial audio devices (such as BlackShark V2 / V2 Pro, Kraken, Barracuda, Nari, or Razer USB Sound Card), and checks whether the THX audio module is loaded.
+2. **Blocks Unwanted Synapse Engine Updates (`4.0.896`)**: Prevents Synapse Engine `4.0.896` / `4.0.896.29` from silently updating in the background, with automatic local backups and one-click restore. Other Synapse versions safely skip this step while still repairing audio.
 3. **Preserves Your Startup Setting**: Keeps your existing Razer Synapse Windows autostart preference exactly as you set it.
 
 ---
@@ -22,7 +22,7 @@ A simple Windows utility that fixes disabled Razer Synapse 4 audio enhancements 
 
 ## Download & Quick Start
 
-1. Download the complete Windows ZIP package (`RazerSynapseRepair-v0.1.1-win64.zip`) from the official [GitHub Releases page](https://github.com/LeonardoRickardo/razer-synapse-repair-utility/releases).
+1. Download the complete Windows ZIP package (`RazerSynapseRepair-v0.1.2-win64.zip`) from the official [GitHub Releases page](https://github.com/LeonardoRickardo/razer-synapse-repair-utility/releases).
 2. **Extract the entire ZIP** to a normal folder on your PC (for example, `C:\Tools\RazerSynapseRepair`). Keep `RazerSynapseRepair.exe`, `Run-Repair.bat`, and the `modules` folder together.
 3. **Exit Razer Synapse**: Right-click the Razer icon in the Windows system tray and choose **Exit All Apps**.
 4. **Launch the tool**: Double-click `Run-Repair.bat` (or run `RazerSynapseRepair.exe` as Administrator).

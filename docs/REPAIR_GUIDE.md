@@ -33,7 +33,7 @@
 - **Headset disconnected**: Plug in your Razer USB audio device and click **Check Status** again.
 - **THX module not loaded**: Open Razer Synapse 4 once so it can finish installing THX presets, play a short sound, then exit Synapse and re-check.
 - **File locked error**: Make sure all Razer apps are closed from the system tray before clicking **Repair Synapse**.
-- **Unsupported Engine version**: Update protection only supports Synapse Engine `4.0.896` / `4.0.896.29` and safely skips other versions.
+- **Unsupported Engine version**: Update protection only supports Synapse Engine `4.0.896` / `4.0.896.29` and safely skips other versions or builds without blocking audio repair.
 - **Read-only folder (e.g., USB drive)**: Logs and backups are saved automatically to `C:\ProgramData\Razer\SynapseRepair`.
 
 ---
